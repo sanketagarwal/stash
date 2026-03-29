@@ -48,13 +48,12 @@ export function SaveForm({
         body: JSON.stringify({ url: url.trim() }),
       });
 
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to save");
+      const json = await res.json();
+      if (!json.success) {
+        throw new Error(json.error || "Failed to save");
       }
 
-      const bookmark = await res.json();
-      onSaved(bookmark);
+      onSaved(json.data);
       setUrl("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");

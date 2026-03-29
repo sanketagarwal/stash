@@ -1,30 +1,27 @@
 import { db } from "@/db";
 import { bookmarks } from "@/db/schema";
 import { generateSummaryAndTags } from "@/lib/ai";
+import { validateUrl, successResponse, errorResponse } from "@/lib/utils";
 import { desc, ilike, or, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { url } = body;
+    const urlResult = validateUrl(body.url);
 
-    if (!url || typeof url !== "string") {
-      return Response.json({ error: "url is required" }, { status: 400 });
+    if (!urlResult.valid) {
+      return errorResponse(urlResult.error, 400);
     }
 
-    let parsed: URL;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return Response.json({ error: "Invalid URL" }, { status: 400 });
-    }
+    const { parsed } = urlResult;
+    const url = parsed.href;
 
     // Fetch the page to extract title and favicon
     let title = "";
     let favicon = "";
     try {
-      const res = await fetch(parsed.href, {
+      const res = await fetch(url, {
         headers: { "User-Agent": "Stash/1.0" },
         signal: AbortSignal.timeout(10000),
       });
@@ -51,23 +48,25 @@ export async function POST(request: NextRequest) {
     // Generate summary and tags via Claude
     let summary = "";
     let tags: string[] = [];
+    let readingTime: number | null = null;
     try {
       const ai = await generateSummaryAndTags(url, title);
       summary = ai.summary;
       tags = ai.tags;
+      readingTime = ai.readingTime;
     } catch {
       // AI call failed — save bookmark without summary/tags
     }
 
     const [bookmark] = await db
       .insert(bookmarks)
-      .values({ url, title, summary, tags, favicon })
+      .values({ url, title, summary, tags, favicon, readingTime })
       .returning();
 
-    return Response.json(bookmark, { status: 201 });
+    return successResponse(bookmark, 201);
   } catch (error) {
     console.error("POST /api/bookmarks error:", error);
-    return Response.json({ error: "Internal server error" }, { status: 500 });
+    return errorResponse("Internal server error", 500);
   }
 }
 
@@ -89,7 +88,7 @@ export async function GET(request: NextRequest) {
         )
         .orderBy(desc(bookmarks.createdAt));
 
-      return Response.json(results);
+      return successResponse(results);
     }
 
     const results = await db
@@ -97,9 +96,9 @@ export async function GET(request: NextRequest) {
       .from(bookmarks)
       .orderBy(desc(bookmarks.createdAt));
 
-    return Response.json(results);
+    return successResponse(results);
   } catch (error) {
     console.error("GET /api/bookmarks error:", error);
-    return Response.json({ error: "Internal server error" }, { status: 500 });
+    return errorResponse("Internal server error", 500);
   }
 }

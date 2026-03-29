@@ -43,9 +43,9 @@ export function BookmarkShell({
           const res = await fetch(
             `/api/bookmarks?q=${encodeURIComponent(query.trim())}`
           );
-          if (res.ok) {
-            const data = await res.json();
-            setFiltered(data);
+          const json = await res.json();
+          if (json.success) {
+            setFiltered(json.data);
           }
         } catch {
           // Fall back to client filter
@@ -65,7 +65,8 @@ export function BookmarkShell({
   async function handleDelete(id: number) {
     try {
       const res = await fetch(`/api/bookmarks/${id}`, { method: "DELETE" });
-      if (res.ok) {
+      const json = await res.json();
+      if (json.success) {
         setBookmarks((prev) => prev.filter((b) => b.id !== id));
       }
     } catch {

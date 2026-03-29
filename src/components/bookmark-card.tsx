@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Bookmark } from "@/lib/types";
 
 const TAG_COLORS = [
@@ -41,20 +42,65 @@ export function BookmarkCard({
   onDelete,
 }: {
   bookmark: Bookmark;
-  onDelete: (id: number) => void;
+  onDelete?: (id: number) => void;
 }) {
+  const [showConfirm, setShowConfirm] = useState(false);
+
   return (
     <div className="group relative rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 hover:border-zinc-700 hover:bg-zinc-900 transition-all">
       {/* Delete button */}
-      <button
-        onClick={() => onDelete(bookmark.id)}
-        className="absolute top-3 right-3 rounded-md p-1 text-zinc-600 opacity-0 group-hover:opacity-100 hover:bg-zinc-800 hover:text-zinc-400 transition-all"
-        aria-label="Delete bookmark"
-      >
-        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
+      {onDelete && (
+        <button
+          onClick={() => setShowConfirm(true)}
+          className="absolute top-3 right-3 rounded-md p-1 text-zinc-600 opacity-0 group-hover:opacity-100 hover:bg-zinc-800 hover:text-zinc-400 transition-all"
+          aria-label="Delete bookmark"
+        >
+          <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      )}
+
+      {/* Delete confirmation modal */}
+      {showConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          onClick={() => setShowConfirm(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-zinc-700 bg-zinc-900 p-6 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-medium text-zinc-100">
+              Delete bookmark?
+            </h3>
+            <p className="mt-2 text-xs text-zinc-400">
+              This will permanently remove{" "}
+              <span className="text-zinc-300">
+                {bookmark.title || bookmark.url}
+              </span>
+              . This action cannot be undone.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setShowConfirm(false)}
+                className="rounded-lg border border-zinc-700 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setShowConfirm(false);
+                  onDelete?.(bookmark.id);
+                }}
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white hover:bg-red-500 transition-colors"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Favicon + Title */}
       <div className="flex items-start gap-2.5 pr-6">
@@ -95,6 +141,11 @@ export function BookmarkCard({
             {tag}
           </span>
         ))}
+        {bookmark.readingTime && (
+          <span className="text-[11px] text-zinc-600 shrink-0">
+            {bookmark.readingTime} min read
+          </span>
+        )}
         <span className="ml-auto text-[11px] text-zinc-600 shrink-0">
           {timeAgo(bookmark.createdAt)}
         </span>

@@ -77,9 +77,17 @@ export function BookmarkShell({
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
       {/* Header */}
-      <h1 className="mb-8 text-2xl font-semibold tracking-tight text-zinc-100">
-        Stash
-      </h1>
+      <div className="mb-8 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">
+          Stash
+        </h1>
+        <a
+          href="/import"
+          className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
+        >
+          Import
+        </a>
+      </div>
 
       {/* Save form */}
       <SaveForm onSaved={handleSaved} />

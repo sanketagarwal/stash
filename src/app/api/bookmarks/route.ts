@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { bookmarks } from "@/db/schema";
-import { generateSummaryAndTags } from "@/lib/ai";
+import { fetchAndSaveBookmark } from "@/lib/bookmark-utils";
 import { validateUrl, successResponse, errorResponse } from "@/lib/utils";
 import { desc, ilike, or, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
@@ -17,51 +17,11 @@ export async function POST(request: NextRequest) {
     const { parsed } = urlResult;
     const url = parsed.href;
 
-    // Fetch the page to extract title and favicon
-    let title = "";
-    let favicon = "";
-    try {
-      const res = await fetch(url, {
-        headers: { "User-Agent": "Stash/1.0" },
-        signal: AbortSignal.timeout(10000),
-      });
-      const html = await res.text();
+    const bookmark = await fetchAndSaveBookmark(url, parsed);
 
-      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-      title = titleMatch ? titleMatch[1].trim() : "";
-
-      const iconMatch = html.match(
-        /<link[^>]*rel=["'](?:shortcut )?icon["'][^>]*href=["']([^"']+)["']/i
-      );
-      if (iconMatch) {
-        favicon = iconMatch[1].startsWith("http")
-          ? iconMatch[1]
-          : new URL(iconMatch[1], parsed.origin).href;
-      } else {
-        favicon = `${parsed.origin}/favicon.ico`;
-      }
-    } catch {
-      // Page fetch failed — continue with what we have
-      favicon = `${parsed.origin}/favicon.ico`;
+    if (!bookmark) {
+      return errorResponse("Bookmark already exists", 409);
     }
-
-    // Generate summary and tags via Claude
-    let summary = "";
-    let tags: string[] = [];
-    let readingTime: number | null = null;
-    try {
-      const ai = await generateSummaryAndTags(url, title);
-      summary = ai.summary;
-      tags = ai.tags;
-      readingTime = ai.readingTime;
-    } catch {
-      // AI call failed — save bookmark without summary/tags
-    }
-
-    const [bookmark] = await db
-      .insert(bookmarks)
-      .values({ url, title, summary, tags, favicon, readingTime })
-      .returning();
 
     return successResponse(bookmark, 201);
   } catch (error) {

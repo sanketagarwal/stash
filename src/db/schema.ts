@@ -2,7 +2,7 @@ import { pgTable, serial, text, timestamp, boolean, integer, primaryKey } from "
 
 export const bookmarks = pgTable("bookmarks", {
   id: serial("id").primaryKey(),
-  url: text("url").notNull(),
+  url: text("url").notNull().unique(),
   title: text("title"),
   summary: text("summary"),
   tags: text("tags").array(),

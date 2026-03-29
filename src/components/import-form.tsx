@@ -23,18 +23,19 @@ function parseBookmarksHtml(html: string): ParsedBookmark[] {
   const regex = /<A\s+HREF="([^"]+)"[^>]*>([^<]*)<\/A>/gi;
   let match;
   while ((match = regex.exec(html)) !== null) {
-    const url = match[1];
+    const rawUrl = match[1];
     const title = match[2].trim();
     try {
-      const parsed = new URL(url);
+      const parsed = new URL(rawUrl);
       if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        results.push({ url, title });
+        // Use normalized URL (parsed.href) for consistency with server-side validation
+        results.push({ url: parsed.href, title });
       }
     } catch {
       // skip invalid URLs
     }
   }
-  // Deduplicate by URL
+  // Deduplicate by normalized URL
   const seen = new Set<string>();
   return results.filter((b) => {
     if (seen.has(b.url)) return false;
@@ -83,6 +84,7 @@ export function ImportForm() {
     setPhase("importing");
     setResults([]);
     setSummary({ imported: 0, skipped: 0, failed: 0 });
+    setError("");
 
     try {
       const res = await fetch("/api/bookmarks/import", {

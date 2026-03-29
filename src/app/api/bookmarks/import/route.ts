@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { bookmarks } from "@/db/schema";
-import { generateSummaryAndTags } from "@/lib/ai";
+import { fetchAndSaveBookmark } from "@/lib/bookmark-utils";
 import { validateUrl, errorResponse } from "@/lib/utils";
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
@@ -16,7 +16,8 @@ interface ImportItem {
 async function processBookmark(
   item: ImportItem,
   index: number,
-  total: number
+  total: number,
+  processingUrls: Set<string>
 ): Promise<string> {
   const urlResult = validateUrl(item.url);
   if (!urlResult.valid) {
@@ -25,62 +26,27 @@ async function processBookmark(
 
   const url = urlResult.parsed.href;
 
-  // Check for duplicate
+  // Check if another worker is already processing this URL (in-memory lock)
+  if (processingUrls.has(url)) {
+    return JSON.stringify({ index, total, status: "skipped", url });
+  }
+  processingUrls.add(url);
+
+  // Check for existing bookmark in database
   const existing = await db.select({ id: bookmarks.id }).from(bookmarks).where(eq(bookmarks.url, url)).limit(1);
   if (existing.length > 0) {
     return JSON.stringify({ index, total, status: "skipped", url });
   }
 
-  // Fetch page for title and favicon
-  let title = item.title || "";
-  let favicon = "";
-  try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "Stash/1.0" },
-      signal: AbortSignal.timeout(10000),
-    });
-    const html = await res.text();
-
-    if (!title) {
-      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-      title = titleMatch ? titleMatch[1].trim() : "";
-    }
-
-    const iconMatch = html.match(
-      /<link[^>]*rel=["'](?:shortcut )?icon["'][^>]*href=["']([^"']+)["']/i
-    );
-    if (iconMatch) {
-      favicon = iconMatch[1].startsWith("http")
-        ? iconMatch[1]
-        : new URL(iconMatch[1], urlResult.parsed.origin).href;
-    } else {
-      favicon = `${urlResult.parsed.origin}/favicon.ico`;
-    }
-  } catch {
-    favicon = `${urlResult.parsed.origin}/favicon.ico`;
+  const result = await fetchAndSaveBookmark(url, urlResult.parsed, item.title);
+  
+  if (!result) {
+    return JSON.stringify({ index, total, status: "skipped", url });
   }
-
-  // AI enrichment
-  let summary = "";
-  let tags: string[] = [];
-  let readingTime: number | null = null;
-  try {
-    const ai = await generateSummaryAndTags(url, title);
-    summary = ai.summary;
-    tags = ai.tags;
-    readingTime = ai.readingTime;
-  } catch {
-    // Save without AI enrichment
-  }
-
-  const [bookmark] = await db
-    .insert(bookmarks)
-    .values({ url, title, summary, tags, favicon, readingTime })
-    .returning();
 
   const serialized = {
-    ...bookmark,
-    createdAt: bookmark.createdAt?.toISOString() ?? new Date().toISOString(),
+    ...result,
+    createdAt: result.createdAt?.toISOString() ?? new Date().toISOString(),
   };
 
   return JSON.stringify({ index, total, status: "ok", bookmark: serialized });
@@ -116,6 +82,9 @@ export async function POST(request: NextRequest) {
         let skipped = 0;
         let failed = 0;
 
+        // Track URLs being processed to prevent race conditions between workers
+        const processingUrls = new Set<string>();
+
         // Concurrency-limited pool
         let nextIndex = 0;
 
@@ -123,7 +92,7 @@ export async function POST(request: NextRequest) {
           while (nextIndex < total) {
             const i = nextIndex++;
             try {
-              const line = await processBookmark(validItems[i], i, total);
+              const line = await processBookmark(validItems[i], i, total, processingUrls);
               controller.enqueue(encoder.encode(line + "\n"));
               const parsed = JSON.parse(line);
               if (parsed.status === "ok") imported++;

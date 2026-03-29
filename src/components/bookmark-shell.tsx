@@ -81,12 +81,20 @@ export function BookmarkShell({
         <h1 className="text-2xl font-semibold tracking-tight text-zinc-100">
           Stash
         </h1>
-        <a
-          href="/import"
-          className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
-        >
-          Import
-        </a>
+        <div className="flex items-center gap-2">
+          <a
+            href="/stats"
+            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
+          >
+            Stats
+          </a>
+          <a
+            href="/import"
+            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs font-medium text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300 transition-colors"
+          >
+            Import
+          </a>
+        </div>
       </div>
 
       {/* Save form */}

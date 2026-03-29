@@ -18,6 +18,7 @@ export async function getCollectionWithBookmarks(collectionId: number) {
       summary: bookmarks.summary,
       tags: bookmarks.tags,
       favicon: bookmarks.favicon,
+      readingTime: bookmarks.readingTime,
       createdAt: bookmarks.createdAt,
     })
     .from(bookmarkCollections)

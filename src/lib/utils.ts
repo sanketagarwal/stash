@@ -55,10 +55,34 @@ export function validateBookmarkId(
   return { valid: true, bookmarkId };
 }
 
+export function validateTokenName(
+  name: unknown
+): { valid: true; name: string } | { valid: false; error: string } {
+  if (!name || typeof name !== "string" || !name.trim()) {
+    return { valid: false, error: "name is required and must be a non-empty string" };
+  }
+  if (name.length > 100) {
+    return { valid: false, error: "name must be 100 characters or fewer" };
+  }
+  return { valid: true, name: name.trim() };
+}
+
 export function successResponse<T>(data: T, status = 200) {
   return Response.json({ success: true, data }, { status });
 }
 
 export function errorResponse(error: string, status: number) {
   return Response.json({ success: false, error }, { status });
+}
+
+export function withCors(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", "*");
+  headers.set("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }

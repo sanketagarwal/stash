@@ -1,6 +1,7 @@
 import { db } from "@/db";
 import { collections, bookmarkCollections, bookmarks } from "@/db/schema";
 import { validateId, validateBookmarkId, successResponse, errorResponse } from "@/lib/utils";
+import { resolveUser } from "@/lib/auth-utils";
 import { and, eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 
@@ -9,41 +10,29 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { user } = await resolveUser(request);
+    if (!user) return errorResponse("Unauthorized", 401);
+
     const { id } = await params;
     const idResult = validateId(id);
-
-    if (!idResult.valid) {
-      return errorResponse(idResult.error, 400);
-    }
+    if (!idResult.valid) return errorResponse(idResult.error, 400);
 
     const body = await request.json();
     const bmResult = validateBookmarkId(body.bookmarkId);
+    if (!bmResult.valid) return errorResponse(bmResult.error, 400);
 
-    if (!bmResult.valid) {
-      return errorResponse(bmResult.error, 400);
-    }
-
-    // Verify collection exists
     const [collection] = await db
       .select()
       .from(collections)
-      .where(eq(collections.id, idResult.numId));
+      .where(and(eq(collections.id, idResult.numId), eq(collections.userId, user.id)));
+    if (!collection) return errorResponse("Collection not found", 404);
 
-    if (!collection) {
-      return errorResponse("Collection not found", 404);
-    }
-
-    // Verify bookmark exists
     const [bookmark] = await db
       .select()
       .from(bookmarks)
-      .where(eq(bookmarks.id, bmResult.bookmarkId));
+      .where(and(eq(bookmarks.id, bmResult.bookmarkId), eq(bookmarks.userId, user.id)));
+    if (!bookmark) return errorResponse("Bookmark not found", 404);
 
-    if (!bookmark) {
-      return errorResponse("Bookmark not found", 404);
-    }
-
-    // Check if already in collection
     const [existing] = await db
       .select()
       .from(bookmarkCollections)
@@ -53,10 +42,7 @@ export async function POST(
           eq(bookmarkCollections.bookmarkId, bmResult.bookmarkId)
         )
       );
-
-    if (existing) {
-      return errorResponse("Bookmark already in collection", 409);
-    }
+    if (existing) return errorResponse("Bookmark already in collection", 409);
 
     const [entry] = await db
       .insert(bookmarkCollections)

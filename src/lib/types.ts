@@ -1,3 +1,19 @@
+export interface User {
+  id: number;
+  githubId: string;
+  name: string | null;
+  email: string | null;
+  image: string | null;
+  createdAt: string;
+}
+
+export interface ApiToken {
+  id: number;
+  name: string;
+  token: string;
+  createdAt: string;
+}
+
 export interface Bookmark {
   id: number;
   url: string;
@@ -6,6 +22,7 @@ export interface Bookmark {
   tags: string[] | null;
   favicon: string | null;
   readingTime: number | null;
+  userId: number | null;
   createdAt: string;
 }
 
@@ -14,6 +31,7 @@ export interface Collection {
   name: string;
   description: string | null;
   isPublic: boolean;
+  userId: number | null;
   createdAt: string;
 }
 

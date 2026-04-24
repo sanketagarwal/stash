@@ -40,9 +40,13 @@ function timeAgo(date: string) {
 export function BookmarkCard({
   bookmark,
   onDelete,
+  onTagClick,
+  activeTag,
 }: {
   bookmark: Bookmark;
   onDelete?: (id: number) => void;
+  onTagClick?: (tag: string) => void;
+  activeTag?: string;
 }) {
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -134,12 +138,15 @@ export function BookmarkCard({
       {/* Tags + time */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {bookmark.tags?.map((tag) => (
-          <span
+          <button
             key={tag}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${tagColor(tag)}`}
+            onClick={() => onTagClick?.(tag)}
+            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-opacity ${tagColor(tag)} ${
+              activeTag && activeTag !== tag ? "opacity-40" : ""
+            } ${onTagClick ? "cursor-pointer hover:opacity-80" : ""}`}
           >
             {tag}
-          </span>
+          </button>
         ))}
         {bookmark.readingTime && (
           <span className="text-[11px] text-zinc-600 shrink-0">

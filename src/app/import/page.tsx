@@ -1,8 +1,13 @@
 import { ImportForm } from "@/components/import-form";
+import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default function ImportPage() {
+export default async function ImportPage() {
+  const session = await auth();
+  if (!session?.user) redirect("/api/auth/signin");
+
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:py-16">
       <div className="mb-8 flex items-center gap-4">

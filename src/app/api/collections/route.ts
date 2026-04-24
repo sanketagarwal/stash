@@ -1,20 +1,22 @@
 import { db } from "@/db";
 import { collections, bookmarkCollections } from "@/db/schema";
 import { validateCollectionInput, successResponse, errorResponse } from "@/lib/utils";
+import { resolveUser } from "@/lib/auth-utils";
 import { desc, eq, sql } from "drizzle-orm";
+import { NextRequest } from "next/server";
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
+    const { user } = await resolveUser(request);
+    if (!user) return errorResponse("Unauthorized", 401);
+
     const body = await request.json();
     const result = validateCollectionInput(body);
-
-    if (!result.valid) {
-      return errorResponse(result.error, 400);
-    }
+    if (!result.valid) return errorResponse(result.error, 400);
 
     const [collection] = await db
       .insert(collections)
-      .values({ name: result.name, description: result.description })
+      .values({ name: result.name, description: result.description, userId: user.id })
       .returning();
 
     return successResponse(collection, 201);
@@ -24,8 +26,11 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { user } = await resolveUser(request);
+    if (!user) return errorResponse("Unauthorized", 401);
+
     const results = await db
       .select({
         id: collections.id,
@@ -37,6 +42,7 @@ export async function GET() {
       })
       .from(collections)
       .leftJoin(bookmarkCollections, eq(collections.id, bookmarkCollections.collectionId))
+      .where(eq(collections.userId, user.id))
       .groupBy(collections.id)
       .orderBy(desc(collections.createdAt));
 

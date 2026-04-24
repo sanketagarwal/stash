@@ -5,6 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Tech Stack
 - Next.js 16 App Router, TypeScript strict mode, Tailwind CSS v4
 - Neon Postgres via `@neondatabase/serverless`, Drizzle ORM for queries
+- NextAuth.js v5 (Auth.js) with GitHub OAuth, JWT strategy
 - Anthropic SDK (Claude Sonnet for speed, Claude Opus for complex analysis)
 - Package manager: pnpm
 
@@ -59,10 +60,15 @@ src/db/         — Drizzle schema + connection
 
 ## Key Patterns
 - Path alias: `@/*` maps to `./src/*`
-- Environment variables: `DATABASE_URL` and `ANTHROPIC_API_KEY` in `.env.local`
+- Environment variables: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET` in `.env.local`
 - Page fetch uses 10s timeout with `AbortSignal.timeout`
 - Next.js 16 dynamic params use `Promise<{ id: string }>` pattern
 - Search: instant client-side filter + 400ms debounced server-side ILIKE query
+- Auth: NextAuth v5 with GitHub OAuth (JWT strategy), `resolveUser()` in `src/lib/auth-utils.ts` checks both session and Bearer token
+- API tokens: SHA-256 hashed, raw token returned only on creation. Prefix: `stash_`
+- All API routes require auth via `resolveUser()`, all queries scoped by `userId`
+- Bookmarklet: `/bookmarklet` page generates draggable JS snippet with embedded API token
+- CORS: only `POST /api/bookmarks` has CORS headers (for bookmarklet cross-origin requests)
 
 ## Rules
 - URLs must be validated (http/https) before saving
